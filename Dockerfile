@@ -1,29 +1,13 @@
-FROM node:20-slim AS base
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-
-FROM base AS deps
+FROM node:20-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM base AS builder
+FROM deps AS builder
 WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN --mount=type=cache,target=/root/.cache/ms-playwright \
-    npx playwright install --with-deps chromium
+RUN npx playwright install --with-deps chromium
 RUN npm run build
-
-FROM node:20-slim AS playwright-deps
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libnss3 libnspr4 libdbus-1-3 libatk1.0-0 libatk-bridge2.0-0 \
-    libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 \
-    libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 \
-    libasound2 libatspi2.0-0 libx11-xcb1 \
-    && rm -rf /var/lib/apt/lists/*
 
 FROM node:20-slim AS runner
 WORKDIR /app
@@ -43,14 +27,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/playwright ./node_modules/playwright
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/playwright-core ./node_modules/playwright-core
-
-RUN --mount=type=bind,from=builder,source=/root/.cache/ms-playwright,target=/tmp/pw-browsers \
-    mkdir -p /opt/ms-playwright && \
-    cp -r /tmp/pw-browsers/chromium-* /opt/ms-playwright/ && \
-    chown -R nextjs:nodejs /opt/ms-playwright
+COPY --from=builder --chown=nextjs:nodejs /root/.cache/ms-playwright /opt/ms-playwright
 
 USER nextjs
 
