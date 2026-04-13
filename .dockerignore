@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.env*
+!.env.example
+*.tsbuildinfo
+README.md
+plan.md
+AGENTS.md
+CLAUDE.md
+index.html
